@@ -85,28 +85,14 @@ function [] = diagnose(vars, data)
     xlabel("Observed Phase")
     ylabel("Predicted Phase")
     fontsize(18, "points")
+
+    % Display residual phase
+    figure(4)
+    clf
+    hold on
+    plot(phase_pred, residual_phase,'.')
+    xlabel("Predicted phase (deg)")
+    ylabel("Residual (deg), observed minus predicted")
+    fontsize(18,"points")
+    yline(0)
 end
-
-[X,Y,phase_model,amp] = Calc_T0(vars.K(1,1), vars.K(2,1), vars.K(3,1),...
-        vars.K(4,1), vars.K(5,1), vars.K(6,1), vars.C(1),vars.a(1),vars.R(1),...
-        vars.h(1),vars.K(1,2),vars.K(2,2),vars.K(3,2),vars.K(4,2),...
-        vars.K(5,2),vars.K(6,2),vars.C(2),vars.a(2),vars.R(2),vars.h(2),...
-        vars.Rth,vars.r(1),vars.r(2),vars.P,vars.f);
-
-% Plot residual vs. fitted value
-% Scattered interpolant
-phase_model_interp = scatteredInterpolant(X, Y, phase_model);
-phase_pred = phase_model_interp(data.X, data.Y) + vars.offset;
-
-% get difference
-residual_phase = data.phase - phase_pred;
-
-% Display residual phase
-figure(4)
-clf
-hold on
-plot(phase_pred, residual_phase,'.')
-xlabel("Predicted phase (deg)")
-ylabel("Residual (deg), observed minus predicted")
-fontsize(18,"points")
-yline(0)

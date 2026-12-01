@@ -1,5 +1,0 @@
-Ideas
-- Fit log properties instead
-- Use automatic differentiation to compute jacobian and fim
-
-
