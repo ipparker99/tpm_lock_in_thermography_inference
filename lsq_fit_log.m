@@ -1,6 +1,18 @@
-% Nonlinear least squares applied in series, optimizing log parameters
-% Optimized vector: q = [ln Kf, ln Ks, ln hf, ln r1, ln r2, offset]
-% Physical vector:  x = [Kf,    Ks,    hf,    r1,    r2,    offset]
+% Inference of thermal conductivity from lock-in thermography data
+% Isaac Parker
+% 12/04/2026
+% Description: This MATLAB script performs nonlinear least squares applied
+% using Levenberg-Marquardt to fit thermal diffusion model to lock-in
+% thermography data. The optimized vector is
+% q = [ln Kf, ln Ks, ln hf, ln r1, ln r2, offset]. The physical
+% properties vector I am interested in is x = [Kf,    Ks,    hf,    r1,
+% r2,    offset]. It can take about 5 minutes to run
+% Dependencies: MATLAB Optimization Toolbox
+% config.mat contains initial guesses for the free (learned) parameters, 
+% fixed parameter values that are not optimized and temperature phase data.
+% This data file can be modified by editing config.m and running it.
+
+% Clear workspace variables
 clear
 
 % configuration script
@@ -8,38 +20,33 @@ addpath("fm")
 addpath("lsq_functions")
 
 % Load config file
-vars = load("config.mat");
-data = vars.data;
-
-% Initial guesses (physical units)
-Kf_0 = vars.K(1, 1);   % W/m/K
-Ks_0 = vars.K(1, 2);   % W/m/K
-hf_0 = vars.h(1);      % m
-r_0 = vars.r;          % m
-offset_0 = vars.offset; % deg
+load("config.mat","fixed","free","data");
 
 % Initial guess in optimization space (logs for all but offset)
-q0 = [log(Kf_0), log(Ks_0), log(hf_0), log(r_0(1)), log(r_0(2)), offset_0];
+q0 = [log(free.K(1, 1)), log(free.K(1, 2)), log(free.tc), ...
+    log(free.r(1)), log(free.r(2)), free.offset];
 
-[q_crit, J, resnorm, residual, lb, ub] = lsq_fit(vars, data, q0);
+
+% Perform nonlinear least squares optimization
+[q_crit, J, resnorm, residual, lb, ub] = lsq_fit(free, fixed, data, q0);
 
 % Convert the solution back to physical values
 x_crit = to_physical(q_crit);
-Kf_crit = x_crit(1);
-Ks_crit = x_crit(2);
-hf_crit = x_crit(3);
+Kc_crit = x_crit(1);
+Ksub_crit = x_crit(2);
+tc_crit = x_crit(3);
 r_crit = x_crit(4:5);
 offset_crit = x_crit(6);
 
-% Update vars
-vars.K(:,1) = [Kf_crit, 0, 0, Kf_crit, 0, Kf_crit].';
-vars.K(:,2) = [Ks_crit, 0, 0, Ks_crit, 0, Ks_crit].';
-vars.h(1) = hf_crit;
-vars.r = r_crit;
-vars.offset = offset_crit;
+% Update optimized parameters
+free.K(:,1) = [Kc_crit, 0, 0, Kc_crit, 0, Kc_crit].';
+free.K(:,2) = [Ksub_crit, 0, 0, Ksub_crit, 0, Ksub_crit].';
+free.h(1) = tc_crit;
+free.r = r_crit;
+free.offset = offset_crit;
 
 fim_analysis(q_crit, x_crit, J, resnorm, residual, lb, ub)
-diagnose(vars, data, residual)
+diagnose(free, fixed, data, residual)
 
 % Display optimized parameters (physical units)
 names = ["Kf (W/m/K)", "Ks (W/m/K)", "hf (um)", "r1 (um)", "r2 (um)", "offset (deg)"];
@@ -57,7 +64,7 @@ function x = to_physical(q)
     x = [exp(q(1:5)), q(6)];
 end
 
-function [q_crit, J, resnorm, residual, lb, ub] = lsq_fit(vars, data, q0)
+function [q_crit, J, resnorm, residual, lb, ub] = lsq_fit(free, fixed, data, q0)
 % q(1) is ln Kf
 % q(2) is ln Ks
 % q(3) is ln h(1)
@@ -70,7 +77,7 @@ disp("Fit several parameters together (log parameters)")
 disp("Initial substrate thermal conductivity: " + x0(2) + " W/m/K")
 
 % Residual as a function of the optimization variables
-fun = @(q) res(q, vars, data);
+fun = @(q) res(q, fixed, data);
 
 % Bounds in optimization space (same physical limits as before, except the
 % lower bound on K, which cannot be 0 in log space)
@@ -92,16 +99,16 @@ disp("Best fit substrate thermal conductivity: " + x_crit(2)...
     + " W/m/K" + newline)
 end
 
-function f = res(q, vars, data)
+function f = res(q, fixed, data)
     % Convert from log space to physical values
     x = to_physical(q);
     Kf = x(1);
     Ks = x(2);
-    h = [x(3), vars.h(2)];
+    h = [x(3), fixed.tsub];
     r = x(4:5);
     offset = x(6);
-    C = vars.C; a = vars.a; R = vars.R;
-    Rth = vars.Rth; P = vars.P; freq = vars.f;
+    C = fixed.C; a = fixed.a; R = fixed.R;
+    Rth = fixed.Rth; P = fixed.P; freq = fixed.f;
 
     % Organize thermal conductivity array
     Kf = [Kf, 0, 0, Kf, 0, Kf].';
@@ -178,13 +185,13 @@ function fim_analysis(q_crit, x_crit, J, resnorm, residual, lb, ub)
     disp(table(names(:), V(:,1), V(:,end),'VariableNames', {'Param','WeakestDirection','StrongestDirection'}))
 end
 
-function [] = diagnose(vars, data, residual)
+function [] = diagnose(free, fixed, data, residual)
     % run forward model
-    [X,Y,phase_model,~] = Calc_T0(vars.K(1,1), vars.K(2,1), vars.K(3,1),...
-        vars.K(4,1), vars.K(5,1), vars.K(6,1), vars.C(1),vars.a(1),vars.R(1),...
-        vars.h(1),vars.K(1,2),vars.K(2,2),vars.K(3,2),vars.K(4,2),...
-        vars.K(5,2),vars.K(6,2),vars.C(2),vars.a(2),vars.R(2),vars.h(2),...
-        vars.Rth,vars.r(1),vars.r(2),vars.P,vars.f);
+    [X,Y,phase_model,~] = Calc_T0(free.K(1,1), free.K(2,1), free.K(3,1),...
+        free.K(4,1), free.K(5,1), free.K(6,1), fixed.C(1), fixed.a(1), fixed.R(1),...
+        free.tc, free.K(1,2), free.K(2,2), free.K(3,2), free.K(4,2),...
+        free.K(5,2),free.K(6,2), fixed.C(2), fixed.a(2), fixed.R(2), fixed.tsub,...
+        fixed.Rth, free.r(1), free.r(2), fixed.P, fixed.f);
 
     % Display observed phase
     figure(1)
@@ -199,7 +206,7 @@ function [] = diagnose(vars, data, residual)
 
     % Scattered interpolant
     phase_model_interp = scatteredInterpolant(X, Y, phase_model);
-    phase_pred = phase_model_interp(data.X, data.Y) + vars.offset;
+    phase_pred = phase_model_interp(data.X, data.Y) + free.offset;
 
     % Display residual phase
     figure(2)
