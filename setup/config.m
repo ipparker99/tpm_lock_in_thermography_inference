@@ -69,9 +69,13 @@ offset = -50;
 
 % Free parameters that are learned during the optimization
 free.K = K;
-free.tc = h(1);
+free.tc = tc;
 free.r = r;
 free.offset = offset;
+
+x0 = [free.K(1,1), free.K(1,2), free.tc, free.r(1), free.r(2),...
+    free.offset];
+q0 = to_log(x0);
 
 % Fixed parameters that are not optimized
 fixed.C = C;
@@ -86,4 +90,4 @@ fixed.Rth = Rth;
 data = load("data.mat");
 
 % Save confit.mat
-save("config.mat", "free", "fixed", "data");
+save(fullfile("setup","config.mat"), "free", "fixed", "data", "q0");

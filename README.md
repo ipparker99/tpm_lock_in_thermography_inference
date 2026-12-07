@@ -1,5 +1,11 @@
 # Theory of Predictive Modeling Class Project
 
+# How to use
+1. Edit and run `setup/config.m` to set initial guesses, fixed parameters and load the data. See `config.m` section 
+2. Run nonlinear least squares optimization script `lsq_fit_log.m` to learn parameters
+3. Analyze the optimized fit with the FIM by running `analyze_fit.m`
+4. Visualize slices of the cost function with `plot_cost.m`
+
 # Thermal Conductivity Inference from Lock-In Thermography
 
 MATLAB script that fits a thermal diffusion model to lock-in thermography phase data using nonlinear least squares (`lsqnonlin`, Levenberg-Marquardt). It infers the thermal conductivities of a film and substrate, the film thickness, the laser spot radii, and a phase offset. It then reports uncertainty estimates (Fisher information analysis) and produces diagnostic plots.
