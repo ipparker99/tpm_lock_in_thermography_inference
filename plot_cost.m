@@ -1,7 +1,6 @@
 clear
-load("results.mat")
-vars = load("config.mat");
-data = vars.data;
+load(fullfile("results","results.mat"),"q_crit", "fixed", "data")
+
 % Cost surface for two parameters of interest
 % idx: 1=Kf, 2=Ks, 3=hf, 4=r1, 5=r2, 6=offset
 % span: half-width of the grid around the optimum, in ln units for the log
@@ -9,7 +8,7 @@ data = vars.data;
 idx = [4 5];
 span = [0.5 0.5];
 npts = 3;    % grid is npts x npts, so npts^2 calls to Calc_T0
-cost_surface(vars, data, q_crit, idx, span, npts)
+cost_surface(fixed, data, q_crit, idx, span, npts)
 
 function x = to_physical(q)
     % Map optimization variables to physical parameters
@@ -17,7 +16,7 @@ function x = to_physical(q)
     x = [exp(q(1:5)), q(6)];
 end
 
-function cost_surface(vars, data, q_crit, idx, span, npts)
+function cost_surface(fixed, data, q_crit, idx, span, npts)
     % Sum of squared residuals over a grid of two parameters. The other
     % parameters are held at their optimized values.
     names = ["ln(K_c)", "ln(K_{Ni})", "ln(t_c)", "ln(r1)", "ln(r2)", "offset (deg)"];
@@ -35,7 +34,7 @@ function cost_surface(vars, data, q_crit, idx, span, npts)
         q = q_crit;
         q(idx) = [G1(k), G2(k)];
         try
-            r = res(q, vars, data);   % calls Calc_T0 internally
+            r = res(q, fixed, data);   % calls Calc_T0 internally
             S(k) = sum(r.^2);
         catch
             S(k) = NaN;               % skip points where the model fails
@@ -48,7 +47,7 @@ function cost_surface(vars, data, q_crit, idx, span, npts)
     % if isLog(idx(2)), Y = exp(G2); end
     %xopt = to_physical(q_crit);
     xopt = q_crit;
-    S_opt = sum(res(q_crit, vars, data).^2);
+    S_opt = sum(res(q_crit, fixed, data).^2);
 
     figure(5)
     clf
@@ -64,16 +63,16 @@ function cost_surface(vars, data, q_crit, idx, span, npts)
     fontsize(16, "points")
 end
 
-function f = res(q, vars, data)
+function f = res(q, fixed, data)
     % Convert from log space to physical values
     x = to_physical(q);
     Kf = x(1);
     Ks = x(2);
-    h = [x(3), vars.h(2)];
+    h = [x(3), fixed.tsub];
     r = x(4:5);
     offset = x(6);
-    C = vars.C; a = vars.a; R = vars.R;
-    Rth = vars.Rth; P = vars.P; freq = vars.f;
+    C = fixed.C; a = fixed.a; R = fixed.R;
+    Rth = fixed.Rth; P = fixed.P; freq = fixed.f;
 
     % Organize thermal conductivity array
     Kf = [Kf, 0, 0, Kf, 0, Kf].';
