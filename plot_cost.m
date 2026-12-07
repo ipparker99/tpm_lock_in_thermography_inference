@@ -1,5 +1,5 @@
 clear
-load(fullfile("results","results.mat"),"q_crit", "fixed", "data")
+load(fullfile("results","fit_results.mat"), "q_crit", "fixed", "data")
 
 % Cost surface for two parameters of interest
 % idx: 1=Kf, 2=Ks, 3=hf, 4=r1, 5=r2, 6=offset
@@ -9,12 +9,6 @@ idx = [4 5];
 span = [0.5 0.5];
 npts = 3;    % grid is npts x npts, so npts^2 calls to Calc_T0
 cost_surface(fixed, data, q_crit, idx, span, npts)
-
-function x = to_physical(q)
-    % Map optimization variables to physical parameters
-    q = q(:).';
-    x = [exp(q(1:5)), q(6)];
-end
 
 function cost_surface(fixed, data, q_crit, idx, span, npts)
     % Sum of squared residuals over a grid of two parameters. The other

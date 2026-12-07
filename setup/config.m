@@ -91,3 +91,9 @@ data = load("data.mat");
 
 % Save confit.mat
 save(fullfile("setup","config.mat"), "free", "fixed", "data", "q0");
+
+% Add project root and subfolders to MATLAB path
+addpath(genpath(pwd))
+
+% Clear workspace
+clear
