@@ -34,8 +34,11 @@ Rsub = 0.63;       % optical reflectivity
 
 
 % Heat source properties
+% Free (learned) parameters
 ry = 100E-06; % laser radius in y direction (m)
-rx = 122E-06; % laser radius in x-direction due to lzang
+rx = 122E-06; % laser radius in x-direction (m)
+
+% Fixed properties held constant during optimization
 P = 150e-3; % laser power (W)
 f = 19; % modulation frequency (Hz)
 
@@ -89,7 +92,7 @@ fixed.Rth = Rth;
 % Load data
 data = load("data.mat");
 
-% Save confit.mat
+% Save config.mat
 save(fullfile("setup","config.mat"), "free", "fixed", "data", "q0");
 
 % Add project root and subfolders to MATLAB path

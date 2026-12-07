@@ -1,15 +1,18 @@
-% Thermal property inference from lock-in thermography data.
-% Isaac Parker
-% 12/7/2026
-% 1. Script set up ensures correct working directory and loads config file
-% 2. Nonlinear least squares learns the optimal parameters of the model
-% 3. Find uncertainties in the estimated parameters with the FIM
-% 4. Display data, residual and parity plots 
+% Run this script to perform thermal property inference on lock-in
+% thermography data. 
+% Isaac Parker 
+% 12/7/2026 
+% 1. Script set up ensures
+% correct working directory and loads config file 2. Nonlinear least
+% squares learns the optimal parameters of the model 3. Find uncertainties
+% in the estimated parameters with the FIM 4. Display data, residual and
+% parity plots
 
 % Script set up
 % Ensure working directory is script directory
 scriptDir = fileparts(mfilename("fullpath"));
 cd(scriptDir)
+addpath(genpath(pwd))
 
 % Run configuration script and load config file
 config
