@@ -1,9 +1,7 @@
-load(fullfile("results","results.mat"), "q_crit", "J", "resnorm",...
+load(fullfile("results","fit_results.mat"), "q_crit", "J", "resnorm",...
     "residual", "fixed", "data")
 
 fim_analysis(q_crit, J, resnorm, residual)
-
-diagnose(q_crit, fixed, data, residual)
 
 % function fim_analysis(q_crit, J, resnorm, residual)
 % 
