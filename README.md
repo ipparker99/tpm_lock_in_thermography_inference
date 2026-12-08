@@ -12,7 +12,7 @@ MATLAB code that fits a thermal diffusion model to lock-in thermography phase da
 ## Usage
 
 Open `thermal_prop_inference.m` and run it to perform optimization and UQ analysis with 
-default settings. The fit can sometimes take a few minutes.
+default settings. The fit can sometimes take a few minutes. Edit the default parameter values in `config.m`.
 
 ## Outputs
 
@@ -22,49 +22,97 @@ default settings. The fit can sometimes take a few minutes.
 
 The console shows the initial and best-fit substrate conductivity from `lsq_fit`, then a table of optimized parameters (thickness and radii in µm). Physical values can be recovered from the saved file with `to_physical(q_crit)`.
 
+# Fitting Functions
+
+These functions fit a thermal model to measured phase data, then check the quality of the fit.
+
+The fitted parameter vector `q` is:
+
+| Index | Parameter | Description |
+|-------|-----------|-------------|
+| 1 | `ln Kf` | Log of film thermal conductivity |
+| 2 | `ln Ks` | Log of substrate thermal conductivity |
+| 3 | `ln h` | Log of film thickness |
+| 4 | `ln r1` | Log of first radius parameter |
+| 5 | `ln r2` | Log of second radius parameter |
+| 6 | `offset` | Phase offset in degrees (not log) |
+
+`to_physical(q)` converts `q` to physical values.
+
+## lsq_fit
+
+Fits the model parameters to the measured phase data using `lsqnonlin` (Levenberg-Marquardt). The residual is the observed phase minus the model phase, where the model phase is interpolated onto the measurement points and shifted by the offset.
+
+```matlab
+[q_crit, J, resnorm, residual] = lsq_fit(fixed, data, q0)
+```
+
+**Inputs**
+
+- `fixed`: struct of fixed (non-fitted) values: `C`, `a`, `R`, `tsub`, `Rth`, `P`, `f`
+- `data`: struct of measurements: `X`, `Y` (positions) and `phase` (degrees)
+- `q0`: initial guess for the parameter vector `q`
+
+**Outputs**
+
+- `q_crit`: best-fit parameter vector `q`
+- `J`: Jacobian at the solution (degrees per unit `ln(parameter)`; degrees per degree for the offset)
+- `resnorm`: sum of squared residuals
+- `residual`: residual phase at each measurement point (degrees)
+
+## fim_analysis
+
+Estimates parameter uncertainty and identifiability from the fit. Results are printed to the command window: condition numbers, standard errors, approximate 95% intervals, the correlation matrix, and the weakest and strongest determined parameter directions from the Fisher information matrix.
+
+```matlab
+fim_analysis(q_crit, J, resnorm, residual)
+```
+
+**Inputs**
+
+- `q_crit`: best-fit parameter vector from `lsq_fit`
+- `J`: Jacobian from `lsq_fit`
+- `resnorm`: sum of squared residuals from `lsq_fit`
+- `residual`: residual vector from `lsq_fit`
+
+**Outputs**
+
+- None (prints to the command window)
+
+## diagnostic_plots
+
+Runs the forward model at the best-fit parameters and plots the fit quality in four figures: observed phase, residual phase, a parity plot (observed vs. predicted), and residual vs. predicted phase.
+
+```matlab
+diagnostic_plots(q_crit, fixed, data, residual)
+```
+
+**Inputs**
+
+- `q_crit`: best-fit parameter vector from `lsq_fit`
+- `fixed`: struct of fixed values (same as passed to `lsq_fit`)
+- `data`: struct of measurements (same as passed to `lsq_fit`)
+- `residual`: residual vector from `lsq_fit`
+
+**Outputs**
+
+- None (creates figures 1-4)
 
 
-## Workflow
 
-### 1. Configuration (`config.m`)
+## Configuration file `config.m`
 
 Edit `config.m` to change the intial parameters guesses and fixed parameter values
 
 - `free`: initial guesses for the learned parameters
 - `fixed`: parameters held constant
 - `q0`: initial guess in optimization space
-- It also loads `data.mat`, saves everything to `setup/config.mat`, and adds the project root and all subfolders to the MATLAB path with `addpath(genpath(pwd))`. It begins and ends with `clear`, so it wipes the workspace each time it runs.
+- It also loads `data.mat`, saves everything to `setup/config.mat`, and adds the project root and all subfolders to the MATLAB path with `addpath(genpath(pwd))`.
 
-### 2. Fitting (`lsq_fit.m`)
 
-`lsq_fit(fixed, data, q0)` minimizes the phase residual using Levenberg-Marquardt, with no bounds, and returns the Jacobian for later analysis. The residual function `res` does the following:
+### Parameters set in `config.m`
 
-1. Convert `q` to physical values.
-2. Build the isotropic conductivity arrays `[K, 0, 0, K, 0, K]` for film and substrate.
-3. Call `Calc_T0` to get the model phase.
-4. Interpolate the model onto the measured points with `scatteredInterpolant`.
-5. Add the offset and return `data.phase - phase_pred`.
-
-### 3. Analysis and plots
-
-The main script prints the optimized parameters, then calls `fim_analysis(q_crit, J, resnorm, residual)` and `diagnostic_plots(q_crit, fixed, data, residual)`.
-
-## Parameterization
-
-The optimizer works on `q`. All parameters except the offset are in log space, which keeps them positive.
-
-| Index | `q` | Physical parameter `x` | Units |
-|---|---|---|---|
-| 1 | ln Kf | Film thermal conductivity | W/m/K |
-| 2 | ln Ks | Substrate thermal conductivity | W/m/K |
-| 3 | ln hf | Film thickness | m |
-| 4 | ln r1 | Laser radius in x | m |
-| 5 | ln r2 | Laser radius in y | m |
-| 6 | offset | Phase offset | deg |
-
-## Parameters set in `config.m`
-
-### Free (initial guesses)
+#### Free (initial guesses)
 
 | Variable | Value | Units | Description |
 |---|---|---|---|
@@ -75,7 +123,7 @@ The optimizer works on `q`. All parameters except the offset are in log space, w
 | `ry` | 100e-6 | m | Laser radius in y |
 | `offset` | -50 | deg | Phase offset |
 
-### Fixed
+#### Fixed
 
 | Variable | Value | Units | Description |
 |---|---|---|---|
@@ -88,7 +136,7 @@ The optimizer works on `q`. All parameters except the offset are in log space, w
 | `f` | 19 | Hz | Modulation frequency |
 | `Rth` | 0 | – | Thermal contact resistance |
 
-Array layouts follow `[film, substrate]`. `K` is a 6×2 array holding six tensor components per layer; here only the diagonal rows are nonzero (isotropic).
+Array layouts follow `[film, substrate]`. `K` is a 6×2 array holding six tensor components per layer.
 
 ## Things to be aware of
 - **Heat capacities depend on the initial guess.** `Cc` and `Csub` are computed from the initial conductivities and stay fixed during the fit.
